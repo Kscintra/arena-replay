@@ -1,0 +1,9 @@
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,Arial,sans-serif;background:#101010;color:#fff}
+header{padding:18px;text-align:center}h1{margin:0;font-size:30px}h1 span{color:#B6FF00}
+main{max-width:960px;margin:auto;padding:14px}.card{background:#202020;border-radius:18px;padding:16px;margin:12px 0}
+input,select,textarea,button{width:100%;padding:13px;margin:6px 0;border-radius:12px;border:1px solid #444;background:#151515;color:#fff;font-size:16px}
+button{background:#B6FF00;color:#101010;font-weight:800;border:0;cursor:pointer}button.sec{background:#333;color:#fff}
+.golaco{font-size:26px;padding:28px;border-radius:24px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+video{width:100%;border-radius:14px;background:#000}.muted{color:#bbb}.ok{color:#B6FF00}.erro{color:#ff7070}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:7px;border-bottom:1px solid #333;text-align:left;word-break:break-word}
+.tabs{display:flex;gap:8px;flex-wrap:wrap}.tabs button{width:auto;padding:10px 14px}
