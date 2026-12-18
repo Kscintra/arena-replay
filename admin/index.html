@@ -1,0 +1,52 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Arena Replay — Admin Arena Replay</title><link rel="stylesheet" href="/assets/estilo.css"></head>
+<body><header><h1>ARENA <span>REPLAY</span></h1><p class="muted">Admin Arena Replay</p></header><main>
+<div class="card" id="login"><label>PIN</label><input id="pin" type="password" inputmode="numeric"><button onclick="entrar()">Entrar</button><p id="msg"></p></div>
+<div id="app" style="display:none">
+<div class="card"><h2>Resumo</h2><div id="resumo"></div><button class="sec" onclick="carregar()">Atualizar</button></div>
+<div class="card"><h2>Cadastrar</h2>
+<select id="tabela" onchange="formulario()"><option value="arenas">Arena</option><option value="quadras">Quadra</option><option value="cameras">Câmera RTSP/ONVIF</option><option value="botoes">Botão ESP32</option><option value="partidas">Partida (gera código/QR)</option><option value="planos">Plano/preço (Admin)</option></select>
+<div id="form"></div><button onclick="salvar()">Salvar</button></div>
+<div class="card"><h2>Quadras, câmeras e botões</h2><div id="infra"></div></div>
+<div class="card"><h2>Partidas</h2><div id="partidas"></div></div>
+<div class="card"><h2>Momentos</h2><div id="momentos"></div></div>
+<div class="card"><h2>Pedidos Pix</h2><div id="pedidos"></div></div>
+<div class="card"><h2>Pix da arena</h2><input id="pixchave" placeholder="Chave Pix"><input id="pixnome" placeholder="Nome"><input id="pixcidade" placeholder="Cidade"><button onclick="salvarPix()">Salvar Pix</button></div>
+<div class="card"><h2>Planos e logs</h2><div id="planos"></div><div id="logs"></div></div>
+</div></main><script src="/assets/comum.js"></script><script>
+const admin='admin';let token=sessionStorage.getItem('ar_'+admin)||'';let D=null;
+const CAMPOS={arenas:['nome','cidade','whatsapp','plano'],quadras:['arena_id','nome','modalidade','janela_segundos','segundos_apos','preco_video'],cameras:['quadra_id','nome','rtsp_url','onvif_url','qualidade','fps'],botoes:['quadra_id','nome'],partidas:['quadra_id','titulo'],planos:['nome','tipo','preco','descricao']};
+function formulario(){const t=document.getElementById('tabela').value;
+document.getElementById('form').innerHTML=CAMPOS[t].map(c=>`<input id="f_${c}" placeholder="${c}">`).join('')+
+(t==='quadras'?'<label><input type="checkbox" id="f_gratis" style="width:auto"> Vídeos grátis</label>':'')}
+async function entrar(){try{const d=await api('/api/painel',{acao:'login',area:admin,pin:document.getElementById('pin').value});
+token=d.token;sessionStorage.setItem('ar_'+admin,token);carregar()}catch(e){document.getElementById('msg').textContent=e.message}}
+async function carregar(){if(!token)return;try{D=await api('/api/painel',{acao:'listar'},token);
+document.getElementById('login').style.display='none';document.getElementById('app').style.display='block';
+document.getElementById('resumo').innerHTML=`<p>Arenas ${D.arenas.length} · Quadras ${D.quadras.length} · Câmeras online ${D.cameras.filter(c=>c.online).length}/${D.cameras.length} · Momentos ${D.momentos.length} · Pedidos pendentes ${D.pedidos.filter(p=>p.status==='pendente').length}</p>`;
+document.getElementById('infra').innerHTML='<table><tr><th>Tipo</th><th>Nome</th><th>Detalhe</th><th></th></tr>'+
+D.quadras.map(q=>`<tr><td>Quadra</td><td>${esc(q.nome)}</td><td>${esc(q.modalidade)} ${q.janela_segundos}s ${brl(q.preco_video)}<br><small>${q.id}</small></td><td><button class="sec" onclick="excluir('quadras','${q.id}')">Excluir</button></td></tr>`).join('')+
+D.cameras.map(c=>`<tr><td>Câmera</td><td>${esc(c.nome)}</td><td>${c.online?'online':'offline'} ${esc(c.rtsp_url)}</td><td><button class="sec" onclick="excluir('cameras','${c.id}')">Excluir</button></td></tr>`).join('')+
+D.botoes.map(b=>`<tr><td>Botão</td><td>${esc(b.nome)}</td><td>código ESP32: <b>${esc(b.codigo_dispositivo)}</b></td><td><button class="sec" onclick="excluir('botoes','${b.id}')">Excluir</button></td></tr>`).join('')+'</table>';
+document.getElementById('partidas').innerHTML=D.partidas.map(p=>`<p>${esc(p.titulo||'Partida')} — código <b>${esc(p.codigo)}</b> · link jogador: ${location.origin}/?codigo=${esc(p.codigo)}</p>`).join('')||'<p class="muted">Nenhuma partida.</p>';
+document.getElementById('momentos').innerHTML=D.momentos.map(m=>`<div class="card"><p>${new Date(m.acionado_em).toLocaleString('pt-BR')} · ${esc(m.status)} · ${esc(m.origem)}</p>
+${m.video_url?`<video controls playsinline src="${esc(m.video_url)}"></video>`:''}
+<label>Enviar MP4 deste momento<input type="file" accept="video/mp4" onchange="uploadMp4('${m.id}',this)"></label>
+<button class="sec" onclick="excluir('momentos','${m.id}')">Excluir</button></div>`).join('')||'<p class="muted">Nenhum momento.</p>';
+document.getElementById('pedidos').innerHTML=D.pedidos.map(p=>`<p>${esc(p.nome)} ${esc(p.whatsapp)} ${brl(p.valor)} ${esc(p.status)} ${p.codigo_acesso?'código '+esc(p.codigo_acesso):''}
+${p.status==='pendente'?`<button onclick="confirmar('${p.id}')">Confirmar Pix</button>`:''}</p>`).join('')||'<p class="muted">Nenhum pedido.</p>';
+document.getElementById('planos').innerHTML=D.planos.map(p=>`<p>${esc(p.nome)} (${esc(p.tipo)}) ${brl(p.preco)}</p>`).join('');
+document.getElementById('logs').innerHTML=(D.logs||[]).map(l=>`<p class="muted">${new Date(l.criado_em).toLocaleString('pt-BR')} ${esc(l.tipo)} ${esc(l.mensagem)}</p>`).join('');
+formulario()}catch(e){alert(e.message)}}
+async function salvar(){const t=document.getElementById('tabela').value;const dados={};
+for(const c of CAMPOS[t]){let v=document.getElementById('f_'+c).value.trim();if(v!=='')dados[c]=isNaN(v)||c.includes('_id')||c==='nome'?v:Number(v)}
+if(t==='quadras')dados.gratis=document.getElementById('f_gratis').checked;
+try{const d=await api('/api/painel',{acao:'salvar',tabela:t,dados},token);alert('Salvo! '+(d.registro.codigo?'Código partida: '+d.registro.codigo:'')+(d.registro.codigo_dispositivo?'Código ESP32: '+d.registro.codigo_dispositivo:''));carregar()}catch(e){alert(e.message)}}
+async function excluir(t,id){if(!confirm('Excluir?'))return;await api('/api/painel',{acao:'excluir',tabela:t,id},token);carregar()}
+async function confirmar(id){const d=await api('/api/painel',{acao:'confirmar_pedido',id},token);alert('Código de acesso do comprador: '+d.codigo_acesso);carregar()}
+async function salvarPix(){await api('/api/painel',{acao:'salvar_pix',pix:{chave:document.getElementById('pixchave').value.trim(),nome:document.getElementById('pixnome').value.trim(),cidade:document.getElementById('pixcidade').value.trim()||'JAU'}},token);alert('Pix salvo')}
+async function uploadMp4(id,input){const f=input.files[0];if(!f)return;const u=await api('/api/painel',{acao:'upload_url',momento_id:id},token);
+const r=await fetch(u.url,{method:'PUT',headers:{'Content-Type':'video/mp4'},body:f});if(!r.ok)return alert('Falha no upload');
+await api('/api/painel',{acao:'confirmar_clip',momento_id:id,path:u.path},token);alert('Vídeo publicado!');carregar()}
+formulario();carregar();
+</script></body></html>
