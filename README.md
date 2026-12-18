@@ -39,3 +39,9 @@ Vídeos em bucket privado, acesso só por URL assinada temporária; jogador vê 
 
 ## Paridade com o card
 Antes do deploy desta versão, rodar `migracao-paridade.sql` uma vez no SQL Editor do Supabase (colunas/tabela jogadores). Interface igual ao card: Jogador só vê a pílula Jogador; Arena/Admin atrás do PIN com as três pílulas.
+
+## 3 PWAs instaláveis (ícones diferentes)
+- **Jogador** `/` — ícone play verde; manifest `/manifest.webmanifest`, SW `/sw.js` (escopo `/`).
+- **Arena** (dono da quadra) `/arena/` — ícone quadra; manifest `/arena/manifest.webmanifest`, SW `/arena/sw.js` (escopo `/arena/`).
+- **Admin** (dono da plataforma) `/admin/` — ícone engrenagem; manifest `/admin/manifest.webmanifest`, SW `/admin/sw.js` (escopo `/admin/`).
+Cada um instala separado na tela inicial (botão "📲 Instalar app"; iPhone: Compartilhar → Adicionar à Tela de Início). SWs cacheiam só a casca da própria área, nunca `/api/`.
