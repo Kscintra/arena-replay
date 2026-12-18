@@ -1,0 +1,30 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Arena Replay — Jogador</title><link rel="stylesheet" href="/assets/estilo.css"><link rel="manifest" href="/manifest.webmanifest"></head>
+<body><header><h1>ARENA <span>REPLAY</span></h1><p class="muted">Seu golaço, salvo em segundos.</p></header><main>
+<div class="card"><label>Quadra</label><select id="quadra"></select>
+<label>Código da partida (QR)</label><input id="codigo" placeholder="Ex.: A1B2C3">
+<button class="sec" onclick="carregar()">Entrar na partida / atualizar</button>
+<button class="golaco" onclick="golaco()">⚽ BOTÃO DO GOLAÇO</button><p id="msg"></p></div>
+<div class="card"><h2>Meus momentos</h2><div id="momentos" class="grid"></div></div>
+<div class="card"><h2>Já comprei um vídeo</h2><input id="acesso" placeholder="Código de acesso"><button onclick="acessar()">Assistir</button><div id="comprado"></div></div>
+<div class="card"><h2>Planos</h2><div id="planos"></div></div>
+</main><script src="/assets/comum.js"></script><script>
+let estado=null;
+async function carregar(){try{const cod=document.getElementById('codigo').value.trim();
+estado=await api('/api/publico'+(cod?'?codigo='+encodeURIComponent(cod):''));
+document.getElementById('quadra').innerHTML=estado.quadras.map(q=>`<option value="${q.id}">${esc(q.nome)} · ${esc(q.modalidade)} · últimos ${q.janela_segundos}s</option>`).join('')||'<option>Nenhuma quadra cadastrada</option>';
+document.getElementById('planos').innerHTML=estado.planos.map(p=>`<p>${esc(p.nome)} — <b>${brl(p.preco)}</b></p>`).join('');
+document.getElementById('momentos').innerHTML=estado.momentos.map(m=>`<div class="card"><video controls playsinline src="${esc(m.video_url)}"></video>
+<p>${new Date(m.acionado_em).toLocaleString('pt-BR')} ${m.gratis?'<span class="ok">grátis</span>':brl(m.preco)}</p>
+<a href="${esc(m.video_url)}" download><button class="sec">Baixar MP4</button></a>
+<button class="sec" onclick="compartilhar('${esc(m.video_url)}')">Compartilhar</button></div>`).join('')||'<p class="muted">Nenhum momento ainda. Faça um golaço e aperte o botão!</p>';
+}catch(e){msg(e.message,1)}}
+function msg(t,erro){const el=document.getElementById('msg');el.textContent=t;el.className=erro?'erro':'ok'}
+async function golaco(){try{const d=await api('/api/publico',{acao:'golaco',quadra_id:document.getElementById('quadra').value,codigo:document.getElementById('codigo').value.trim()});
+msg(d.mensagem+' Atualize em alguns segundos.');setTimeout(carregar,8000)}catch(e){msg(e.message,1)}}
+async function acessar(){try{const d=await api('/api/publico',{acao:'acesso',codigo:document.getElementById('acesso').value.trim()});
+document.getElementById('comprado').innerHTML=`<video controls playsinline src="${esc(d.video_url)}"></video>`}catch(e){alert(e.message)}}
+async function compartilhar(url){if(navigator.share)await navigator.share({title:'Meu momento Arena Replay',url});else{await navigator.clipboard.writeText(url);alert('Link copiado!')}}
+const cod=new URLSearchParams(location.search).get('codigo');if(cod)document.getElementById('codigo').value=cod;
+carregar();
+</script></body></html>
