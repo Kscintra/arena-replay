@@ -6,16 +6,16 @@ module.exports = async (req, res) => {
       const cod = (url.searchParams.get('codigo') || '').trim().toUpperCase();
       const [arenas, quadras, planos, cfg] = await Promise.all([
         sb('arenas?select=id,nome,cidade,logo_url,whatsapp&suspensa=eq.false'),
-        sb('quadras?select=id,arena_id,nome,modalidade,janela_segundos,segundos_apos,preco_video,gratis&ativa=eq.true'),
+        sb('quadras?select=id,arena_id,nome,modalidade,localizacao,janela_segundos,segundos_apos,preco_video,gratis&ativa=eq.true'),
         sb('planos?select=*&ativo=eq.true&order=preco'),
         sb('configuracoes?chave=eq.pix&select=valor')]);
       let partida = null;
       if (cod) { const p = await sb('partidas?codigo=eq.' + encodeURIComponent(cod) + '&ativa=eq.true&select=*'); partida = p[0] || null; }
-      let filtro = 'status=eq.pronto&gratis=eq.true';
-      if (partida) filtro = 'status=eq.pronto&or=(gratis.eq.true,partida_id.eq.' + partida.id + ')';
-      const momentos = await sb('momentos?select=id,quadra_id,partida_id,status,gratis,preco,acionado_em,duracao_segundos,storage_path&' + filtro + '&order=acionado_em.desc&limit=60');
-      for (const m of momentos) { m.video_url = await signedUrl(m.storage_path); delete m.storage_path; }
-      return json(res, 200, { ok: true, arenas, quadras, planos, partida: partida ? { id: partida.id, quadra_id: partida.quadra_id, titulo: partida.titulo } : null, momentos, pix_configurado: !!(cfg[0] && cfg[0].valor && cfg[0].valor.chave) });
+      let filtro = 'status=in.(pronto,pendente,erro)';
+      if (partida) filtro = 'status=in.(pronto,pendente,erro)&or=(gratis.eq.true,partida_id.eq.' + partida.id + ')';
+      const momentos = await sb('momentos?select=id,quadra_id,partida_id,titulo,origem,status,gratis,preco,acionado_em,duracao_segundos,storage_path,janela_segundos,downloads&' + filtro + '&order=acionado_em.desc&limit=60');
+      for (const m of momentos) { const liberado=m.gratis||(partida&&m.partida_id===partida.id); m.video_url=(m.status==='pronto'&&liberado)?await signedUrl(m.storage_path):null; delete m.storage_path; }
+      return json(res, 200, { ok: true, arenas, quadras, planos, partida: partida ? { id: partida.id, quadra_id: partida.quadra_id, titulo: partida.titulo } : null, momentos, pix_chave: (cfg[0]&&cfg[0].valor&&cfg[0].valor.chave)||'' });
     }
     const b = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
     if (b.acao === 'golaco') {
@@ -34,9 +34,27 @@ module.exports = async (req, res) => {
       if (!m) return json(res, 404, { ok: false, erro: 'Vídeo não encontrado' });
       if (m.gratis) return json(res, 200, { ok: true, gratis: true, video_url: await signedUrl(m.storage_path) });
       const ref = 'AR' + codigo(10);
-      const p = (await sb('pedidos', { method: 'POST', body: { momento_id: m.id, nome: b.nome || '', whatsapp: b.whatsapp || '', valor: m.preco, referencia: ref } }))[0];
+      const p = (await sb('pedidos', { method: 'POST', body: { momento_id: m.id, item: m.titulo||'Vídeo do lance', nome: b.nome || '', whatsapp: b.whatsapp || '', valor: m.preco, referencia: ref } }))[0];
       const cfg = (await sb('configuracoes?chave=eq.pix&select=valor'))[0];
       return json(res, 200, { ok: true, pedido_id: p.id, valor: m.preco, pix_copia_cola: pixPayload(cfg && cfg.valor, m.preco, ref), mensagem: 'Pague no Pix e aguarde a arena confirmar. Você recebe um código de acesso.' });
+    }
+    if (b.acao === 'jogador') {
+      const ex = await sb('jogadores?whatsapp=eq.' + encodeURIComponent(b.whatsapp||'') + '&select=id');
+      if (!ex.length) await sb('jogadores', { method:'POST', body:{ nome:b.nome||'', whatsapp:b.whatsapp||'', email:b.email||'' } });
+      return json(res,200,{ok:true});
+    }
+    if (b.acao === 'download') {
+      const m=(await sb('momentos?id=eq.'+b.momento_id+'&select=downloads'))[0];
+      if(m) await sb('momentos?id=eq.'+b.momento_id,{method:'PATCH',body:{downloads:(m.downloads||0)+1}});
+      return json(res,200,{ok:true});
+    }
+    if (b.acao === 'pedido_plano') {
+      const pl=(await sb('planos?id=eq.'+b.plano_id+'&select=*'))[0];
+      if(!pl) return json(res,404,{ok:false,erro:'Plano não encontrado'});
+      const ref='AR'+codigo(10);
+      const p=(await sb('pedidos',{method:'POST',body:{plano_id:pl.id,item:pl.nome,nome:b.nome||'',whatsapp:b.whatsapp||'',valor:pl.preco,referencia:ref}}))[0];
+      const cfg=(await sb('configuracoes?chave=eq.pix&select=valor'))[0];
+      return json(res,200,{ok:true,pedido_id:p.id,valor:pl.preco,pix_copia_cola:pixPayload(cfg&&cfg.valor,pl.preco,ref)});
     }
     if (b.acao === 'acesso') {
       const p = (await sb('pedidos?codigo_acesso=eq.' + encodeURIComponent(String(b.codigo || '').toUpperCase()) + '&status=eq.confirmado&select=*'))[0];

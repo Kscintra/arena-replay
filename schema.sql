@@ -12,7 +12,7 @@ create table if not exists arenas (
 create table if not exists quadras (
   id uuid primary key default gen_random_uuid(),
   arena_id uuid references arenas(id) on delete cascade,
-  nome text not null, modalidade text default 'futevolei',
+  nome text not null, modalidade text default 'futevolei', localizacao text default 'Quadra', retencao_dias int default 30,
   janela_segundos int not null default 30 check (janela_segundos between 15 and 90),
   segundos_apos int not null default 5 check (segundos_apos between 0 and 30),
   preco_video numeric(10,2) not null default 4.90,
@@ -23,7 +23,7 @@ create table if not exists cameras (
   id uuid primary key default gen_random_uuid(),
   quadra_id uuid references quadras(id) on delete cascade,
   nome text not null, rtsp_url text default '', onvif_url text default '',
-  qualidade text default '1080p', fps int default 25,
+  qualidade text default '1080p', fps int default 25, protocolo text default 'RTSP', buffer_segundos int default 90,
   online boolean not null default false, ultimo_sinal timestamptz,
   criado_em timestamptz default now()
 );
@@ -49,7 +49,7 @@ create table if not exists momentos (
   origem text not null default 'celular' check (origem in ('celular','botao','recorder','upload')),
   status text not null default 'pendente' check (status in ('pendente','processando','pronto','erro','excluido')),
   janela_segundos int not null default 30, segundos_apos int not null default 5,
-  storage_path text default '', duracao_segundos numeric(8,2),
+  storage_path text default '', duracao_segundos numeric(8,2), titulo text default '', downloads int default 0,
   gratis boolean not null default false, preco numeric(10,2) not null default 4.90,
   jogador_nome text default '', whatsapp text default '',
   acionado_em timestamptz default now(), pronto_em timestamptz,
@@ -59,7 +59,7 @@ create index if not exists momentos_quadra_idx on momentos (quadra_id, acionado_
 create index if not exists momentos_status_idx on momentos (status, acionado_em);
 create table if not exists pedidos (
   id uuid primary key default gen_random_uuid(),
-  momento_id uuid references momentos(id) on delete cascade,
+  momento_id uuid references momentos(id) on delete cascade, plano_id uuid references planos(id) on delete set null, item text default '',
   nome text default '', whatsapp text default '',
   valor numeric(10,2) not null check (valor > 0),
   status text not null default 'pendente' check (status in ('pendente','confirmado','recusado')),
@@ -70,6 +70,11 @@ create table if not exists planos (
   id uuid primary key default gen_random_uuid(),
   nome text not null, tipo text not null default 'jogador',
   preco numeric(10,2) not null, descricao text default '', ativo boolean default true
+);
+create table if not exists jogadores (
+  id uuid primary key default gen_random_uuid(),
+  nome text not null, whatsapp text default '', email text default '',
+  criado_em timestamptz default now()
 );
 create table if not exists configuracoes (
   chave text primary key, valor jsonb not null, atualizado_em timestamptz default now()
@@ -111,8 +116,9 @@ alter table partidas enable row level security;
 alter table momentos enable row level security;
 alter table pedidos enable row level security;
 alter table planos enable row level security;
+alter table jogadores enable row level security;
 alter table configuracoes enable row level security;
 alter table logs enable row level security;
 alter table recorders enable row level security;
-revoke all on arenas,quadras,cameras,botoes,partidas,momentos,pedidos,planos,configuracoes,logs,recorders from anon,authenticated;
-grant all on arenas,quadras,cameras,botoes,partidas,momentos,pedidos,planos,configuracoes,logs,recorders to service_role;
+revoke all on arenas,quadras,cameras,botoes,partidas,momentos,pedidos,planos,jogadores,configuracoes,logs,recorders from anon,authenticated;
+grant all on arenas,quadras,cameras,botoes,partidas,momentos,pedidos,planos,jogadores,configuracoes,logs,recorders to service_role;

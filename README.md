@@ -35,3 +35,7 @@ Pedido por vídeo com Pix copia e cola (chave cadastrada no painel) e confirmaç
 
 ## Privacidade/LGPD
 Vídeos em bucket privado, acesso só por URL assinada temporária; jogador vê grátis, os da partida cujo código digitou e o que comprou. Retenção padrão de 30 dias (`expira_em`); avisar na arena que há gravação. IA (detecção de gol etc.) é módulo futuro, não incluído.
+
+
+## Paridade com o card
+Antes do deploy desta versão, rodar `migracao-paridade.sql` uma vez no SQL Editor do Supabase (colunas/tabela jogadores). Interface igual ao card: Jogador só vê a pílula Jogador; Arena/Admin atrás do PIN com as três pílulas.
